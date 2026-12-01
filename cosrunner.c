@@ -28,6 +28,8 @@ void add_trees(const int children[JSON_MAX_WINS], int init_num_children, int dep
 				strcat(fname, ".txt");
 				FILE* file_pointer = fopen(fname, "w");
 				printf("found valid circle of suck");
+				FILE* log = fopen("log.txt", "a");
+				fprintf(log, "!!!found valid circle of suck!");
 				for (int i = 0; i < num_teams + 1; i++) {
 					write_to[*write_counter][i] = curr_path[i];
 					char teamn[70];
@@ -44,6 +46,7 @@ void add_trees(const int children[JSON_MAX_WINS], int init_num_children, int dep
 				}
 				(*write_counter)++;
 				fclose(file_pointer);
+				fclose(log);
 			} else {
 				//fprintf(file_pointer, "found invalid circle of suck: %s\n", curr_path);
 			}
@@ -52,7 +55,10 @@ void add_trees(const int children[JSON_MAX_WINS], int init_num_children, int dep
 			//fprintf(file_pointer, "final run: %s depth: %i\n", curr_path, depth);
 			if (depth > *hs) {
 				*hs = depth;
+				FILE* fp = fopen("farthest.txt", "a");
+				fprintf(fp, "found new farthest path: %i\n", depth);
 				printf("found new farthest path: %i\n", depth);
+				fclose(fp);
 			}
 		}
 		return;

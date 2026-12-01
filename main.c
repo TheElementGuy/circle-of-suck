@@ -2,35 +2,35 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <pthread.h>
+#include <curl/curl.h>
 
 #include "cosrunner.h"
 #include "fetchresults.h"
 #include "jsonparser.h"
 
-int init_path1[JSON_MAX_TEAMS];
-int init_path2[JSON_MAX_TEAMS];
-int init_path3[JSON_MAX_TEAMS];
-int init_path4[JSON_MAX_TEAMS];
-int init_path5[JSON_MAX_TEAMS];
-int init_path6[JSON_MAX_TEAMS];
-int init_path7[JSON_MAX_TEAMS];
-int init_path8[JSON_MAX_TEAMS];
-int init_path9[JSON_MAX_TEAMS];
-int init_path10[JSON_MAX_TEAMS];
+#define THREADS 10
 
 int trees[TREES_ALLOCATED][JSON_MAX_TEAMS];
 
 struct directory* team_dict;
 struct match_results* results[JSON_MAX_TEAMS];
 
+int catalogue[JSON_MAX_WINS * JSON_MAX_WINS * JSON_MAX_WINS][3];
+bool catalogue_completion[JSON_MAX_WINS * JSON_MAX_WINS * JSON_MAX_WINS];
+
 int write_counter = 0;
 unsigned long long int counter = 0;
+
+int ccounter = 0;
 
 int highscore = 0;
 
 int total_edges = 0;
 
 int run_api(struct directory* to_pop, struct match_results* to_pop2[JSON_MAX_TEAMS], bool call);
+
+bool more_to_do();
+int find_newest();
 
 void* thread1(void* arg);
 void* thread2(void* arg);
@@ -42,6 +42,8 @@ void* thread7(void* arg);
 void* thread8(void* arg);
 void* thread9(void* arg);
 void* thread10(void* arg);
+
+void* thread_start(void* arg);
 
 int main(void) {
 
@@ -61,75 +63,50 @@ int main(void) {
 
 	printf("Loading complete.\n");
 
-	init_path1[0] = 1;
-	init_path1[1] = 6;
-	init_path2[0] = 1;
-	init_path2[1] = 2;
-	init_path3[0] = 1;
-	init_path3[1] = 5;
-	init_path4[0] = 1;
-	init_path4[1] = 18;
-	init_path5[0] = 1;
-	init_path5[1] = 12;
-	init_path6[0] = 1;
-	init_path6[1] = 17;
-	init_path7[0] = 1;
-	init_path7[1] = 8;
-	init_path8[0] = 1;
-	init_path8[1] = 13;
-	init_path9[0] = 1;
-	init_path9[1] = 10;
-	init_path10[0] = 1;
-	init_path10[1] = 11;
+	FILE* ffarthest = fopen("farthest.txt", "w");
+	fprintf(ffarthest, "");
+	fclose(ffarthest);
+
+	for (int i = 0; i < JSON_MAX_WINS * JSON_MAX_WINS * JSON_MAX_WINS; i++) {
+		catalogue_completion[i] = false;
+	}
+
+	int first = 0;
+
+	int nexts[JSON_MAX_WINS];
+
+	for (int i = 0; i < results[first]->wins_len; i++) {
+		nexts[i] = results[first]->wins[i];
+	}
+
+	for (int i = 0; i < results[first]->wins_len; i++) {
+		for (int j = 0; j < results[nexts[i]]->wins_len; j++) {
+			int second = nexts[i];
+			int third = results[nexts[i]]->wins[j];
+			catalogue[ccounter][0] = first;
+			catalogue[ccounter][1] = second;
+			catalogue[ccounter][2] = third;
+			ccounter++;
+		}
+	}
 
 	for (int i = 0; i < team_dict->num_teams; i++) {
 		total_edges += results[i]->wins_len;
 	}
 
-	printf("Total nodes: %i Total edges: %i\n", team_dict->num_teams, total_edges);
+	printf("Total nodes: %i Total edges: %i Total initial paths: %i\n", team_dict->num_teams, total_edges, ccounter);
 
 	printf("Initializing search...\n");
 
-	pthread_t pthread1;
-	pthread_t pthread2;
-	pthread_t pthread3;
-	pthread_t pthread4;
-	pthread_t pthread5;
-	pthread_t pthread6;
-	pthread_t pthread7;
-	pthread_t pthread8;
-	pthread_t pthread9;
-	pthread_t pthread10;
+	pthread_t threads[10];
 
-	pthread_create(&pthread1, NULL, thread1, NULL);
-	pthread_join(pthread1, NULL);
+	for (int i = 0; i < THREADS; i++) {
+		pthread_create((threads + i), NULL, thread_start, NULL);
+	}
 
-	pthread_create(&pthread2, NULL, thread2, NULL);
-	pthread_join(pthread2, NULL);
-
-	pthread_create(&pthread3, NULL, thread3, NULL);
-	pthread_join(pthread3, NULL);
-
-	pthread_create(&pthread4, NULL, thread4, NULL);
-	pthread_join(pthread4, NULL);
-
-	pthread_create(&pthread5, NULL, thread5, NULL);
-	pthread_join(pthread5, NULL);
-
-	pthread_create(&pthread6, NULL, thread6, NULL);
-	pthread_join(pthread6, NULL);
-
-	pthread_create(&pthread7, NULL, thread7, NULL);
-	pthread_join(pthread7, NULL);
-
-	pthread_create(&pthread8, NULL, thread8, NULL);
-	pthread_join(pthread8, NULL);
-
-	pthread_create(&pthread9, NULL, thread9, NULL);
-	pthread_join(pthread9, NULL);
-
-	pthread_create(&pthread10, NULL, thread10, NULL);
-	pthread_join(pthread10, NULL);
+	for (int i = 0; i < THREADS; i++) {
+		pthread_join(threads[i], NULL);
+	}
 
 	printf("Search finished!\n");
 
@@ -148,7 +125,39 @@ int main(void) {
 
 }
 
-void* thread1(void* arg) {
+bool more_to_do() {
+	for (int i = 0; i < ccounter; i++) {
+		if (!catalogue_completion[i]) {
+			return true;
+		};
+	}
+	return false;
+}
+
+void* thread_start(void* arg) {
+	FILE* flg = fopen("log.txt", "a");
+	Sleep(1000);
+	fprintf(flg, "thread started\n");
+	printf("thread started\n");
+	while (more_to_do()) {
+		Sleep(1000);
+		int choice = find_newest();
+		int init_path[JSON_MAX_TEAMS];
+		for (int i = 0; i < 3; i++) {
+			init_path[i] = catalogue[choice][i];
+		}
+		add_trees(results[init_path[1]]->wins, results[init_path[1]]->wins_len, 3, init_path, trees, &write_counter, &counter, team_dict, results, &highscore);
+		catalogue_completion[choice] = true;
+		fprintf(flg, "thread finished cycle");
+		printf("thread finished cycle\n");
+	}
+	fprintf(flg, "thread finished\n");
+	printf("thread finished\n");
+	return NULL;
+}
+
+/*
+void* thread(void* arg) {
 	add_trees(results[init_path1[1]]->wins, results[init_path1[1]]->wins_len, 1, init_path1, trees, &write_counter, &counter, team_dict, results, &highscore);
 	return NULL;
 }
@@ -196,6 +205,18 @@ void* thread9(void* arg) {
 void* thread10(void* arg) {
 	add_trees(results[init_path10[1]]->wins, results[init_path10[1]]->wins_len, 1, init_path10, trees, &write_counter, &counter, team_dict, results, &highscore);
 	return NULL;
+}
+*/
+
+int find_newest() {
+	int i = 0;
+	for (int j = 0; j < ccounter; j++) {
+		if (!catalogue_completion[j]) {
+			return i;
+		}
+		i++;
+	}
+	return -1;
 }
 
 int run_api(struct directory* to_pop, struct match_results* to_pop2[JSON_MAX_TEAMS], bool call) {

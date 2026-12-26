@@ -1,5 +1,10 @@
 #include "jsonparser.h"
 
+#ifdef _WIN32
+#include <io.h>
+#elif defined(__unix)
+#include <sys/stat.h>
+#endif
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -243,6 +248,37 @@ void parse_cup_results_for_team(struct match_results* to_fill, char* name, struc
 
 	char* abuf = NULL;
 	size_t alen = 0;
+
+#ifdef _WIN32
+	char foln[400] = "rsc\\raw_";
+#elifdef __unix
+	char foln[400] = "rsc/raw_";
+#endif
+	strcat(foln, cup);
+
+#ifdef _WIN32
+	mkdir(foln);
+#elif defined(__unix)
+	mkdir(foln, 0775);
+#endif
+
+	char sfoln[400];
+	strcpy(sfoln, foln);
+#ifdef _WIN32
+	strcat(sfoln, "\\dir");
+	mkdir(sfoln);
+#elif defined(__unix)
+	strcat(sfoln, "/dir");
+	mkdir(sfoln, 0775);
+#endif
+	strcpy(sfoln, foln);
+#ifdef _WIN32
+	strcat(sfoln, "\\team");
+	mkdir(sfoln);
+#elif defined(__unix)
+	strcat(sfoln, "/team");
+	mkdir(sfoln, 0775);
+#endif
 
 	char fkp_fn[400] = "rsc/raw_";
 	strcat(fkp_fn, cup);

@@ -1,6 +1,9 @@
 #include <curl/curl.h>
 #include <cjson/cJSON.h>
 #include "fetchresults.h"
+#include <string.h>
+#include <stdlib.h>
+#include <sys/stat.h>
 
 int fetch_results_for_team(const char* team, const char* league) {
 
@@ -149,6 +152,16 @@ int fetch_cup_results_for_team(const char* team, const char* cup) {
 	strcat(save_fn, "/team/");
 	strcat(save_fn, team);
 	strcat(save_fn, ".txt");
+
+#ifdef __unix
+	char path_to_mkdir[100] = "rsc";
+	mkdir(path_to_mkdir, 0775);
+	strcat(path_to_mkdir, "/raw_");
+	strcat(path_to_mkdir, cup);
+	mkdir(path_to_mkdir, 0775);
+	strcat(path_to_mkdir, "/team");
+	mkdir(path_to_mkdir, 0775);
+#endif
 
 	FILE* fp = fopen(save_fn, "w");
 
@@ -322,6 +335,17 @@ int populate_directory_cup(const char* cup) {
 	strcat(save_fn, "/dir/");
 	strcat(save_fn, cup);
 	strcat(save_fn, ".txt");
+
+#ifdef __unix
+	char path_to_mkdir[100] = "rsc";
+	mkdir(path_to_mkdir, 0775);
+	char cup_plus_raw[50] = "/raw_";
+	strcat(cup_plus_raw, cup);
+	strcat(path_to_mkdir, cup_plus_raw);
+	mkdir(path_to_mkdir, 0775);
+	strcat(path_to_mkdir, "/dir");
+	mkdir(path_to_mkdir, 0775);
+#endif
 
 	FILE* fp = fopen(save_fn, "w");
 

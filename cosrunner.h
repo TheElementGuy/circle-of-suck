@@ -1,7 +1,7 @@
 #ifndef CIRCLE_OF_SUCK_COSRUNNER_H
 #define CIRCLE_OF_SUCK_COSRUNNER_H
 
-#define TREES_ALLOCATED 1000
+#define TREES_ALLOCATED 10000
 
 #include "jsonparser.h"
 #include <stdbool.h>
@@ -13,7 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-void add_trees(const int children[JSON_MAX_WINS], int init_num_children, int depth, int curr_path[JSON_MAX_WINS], int write_to[][JSON_MAX_TEAMS], int* write_counter, unsigned long long int* t_checked_ptr, struct directory* dir, struct match_results* res[], int* hs);
+void add_trees(int depth, int curr_path[JSON_MAX_WINS], int write_to[][JSON_MAX_TEAMS], int* write_counter, unsigned long long int* t_checked_ptr, struct directory* dir, struct match_results* res[], int* hs);
 
 int prune(int* children, int children_size, int* pool, int pool_size);
 

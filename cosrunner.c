@@ -1,9 +1,23 @@
 #include "cosrunner.h"
+
+#ifdef _WIN32
+#include <io.h>
+#elifdef __unix
+#include <sys/stat.h>
+#endif
+
 #include "jsonparser.h"
 
 #include <stdio.h>
 
-void add_trees(const int children[JSON_MAX_WINS], int init_num_children, int depth, int curr_path[JSON_MAX_WINS], int write_to[][JSON_MAX_TEAMS], int* write_counter, unsigned long long int* t_checked_ptr, struct directory* dir, struct match_results* res[], int* hs) {
+void add_trees(int depth, int curr_path[JSON_MAX_WINS], int write_to[][JSON_MAX_TEAMS], int* write_counter, unsigned long long int* t_checked_ptr, struct directory* dir, struct match_results* res[], int* hs) {
+
+	int last_child = curr_path[depth - 1];
+	int init_num_children = res[last_child]->wins_len;
+	int children[JSON_MAX_WINS];
+	for (int i = 0; i < init_num_children; i++) {
+		children[i] = res[last_child]->wins[i];
+	}
 
 	int num_teams = dir->num_teams;
 
@@ -15,21 +29,35 @@ void add_trees(const int children[JSON_MAX_WINS], int init_num_children, int dep
 
 	if (num_children == 0) {
 		(*t_checked_ptr)++;
-		if (*t_checked_ptr % 1000000 == 0) {
+		if (*t_checked_ptr % 10000000 == 0) {
 			printf("%lliM trees checked\n", *t_checked_ptr / 1000000);
 		}
 		if (depth == num_teams) {
 			if (verify_tree(curr_path, res, dir)) {
 				//fprintf(file_pointer, "found valid circle of suck: %s\n", curr_path);
-				char fname[400] = "result";
+#ifdef _WIN32
+				mkdir("res");
+#elifdef __unix
+				mkdir("res", 0775);
+#endif
+				char fname[400] = "res/result";
 				char num[20];
+#ifdef _WIN32
 				itoa(*write_counter, num, 10);
+#elifdef __unix
+				snprintf(num, sizeof(num), "%d", *write_counter);
+#endif
 				strcat(fname, num);
 				strcat(fname, ".txt");
 				FILE* file_pointer = fopen(fname, "w");
-				printf("found valid circle of suck");
+				printf("found valid circle of suck\n");
+				for (int i = 0; i < depth; i++) {
+					char top[JSON_MAX_TEAM_NAME_LENGTH];
+					team_at(top, curr_path[i], dir);
+					printf("%s\n", top);
+				}
 				FILE* log = fopen("log.txt", "a");
-				fprintf(log, "!!!found valid circle of suck!");
+				fprintf(log, "!!!found valid circle of suck!\n");
 				for (int i = 0; i < num_teams + 1; i++) {
 					write_to[*write_counter][i] = curr_path[i];
 					char teamn[70];
@@ -48,7 +76,7 @@ void add_trees(const int children[JSON_MAX_WINS], int init_num_children, int dep
 				fclose(file_pointer);
 				fclose(log);
 			} else {
-				//fprintf(file_pointer, "found invalid circle of suck: %s\n", curr_path);
+				//printf("found invalid circle of suck\n");
 			}
 		}
 		else {
@@ -72,7 +100,7 @@ void add_trees(const int children[JSON_MAX_WINS], int init_num_children, int dep
 		int next_child = pruned_children[i];
 		next_call[depth] = next_child;
 		next_call[depth + 1] = '\0';
-		add_trees(res[next_child]->wins, res[next_child]->wins_len, depth + 1, next_call, to_add, write_counter, t_checked_ptr, dir, res, hs);
+		add_trees(depth + 1, next_call, to_add, write_counter, t_checked_ptr, dir, res, hs);
 	}
 }
 
@@ -103,7 +131,7 @@ int prune(int* children, int children_size, int* pool, int pool_size) {
 	while (switched) {
 		switched = false;
 		for (int i = 0; i < counter - 1; i++) {
-			if (sorted_children[i] < sorted_children[i + 1]) {
+			if (sorted_children[i] > sorted_children[i + 1]) {
 				int temp = sorted_children[i];
 				sorted_children[i] = sorted_children[i + 1];
 				sorted_children[i + 1] = temp;
@@ -118,38 +146,32 @@ int prune(int* children, int children_size, int* pool, int pool_size) {
 }
 
 bool verify_tree(const int tree[], struct match_results* res[], struct directory* dir) {
-	bool verified = true;
 	//check all teams should follow each other
 	for (int i = 0; i < dir->num_teams - 1; i++) {
 		int first_team = tree[i];
 		int second_team = tree[i + 1];
 		bool found = false;
+		//search for second team in first team's win list
 		for (int j = 0; j < res[first_team]->wins_len; j++) {
 			if (res[first_team]->wins[j] == second_team) {
 				found = true;
 			}
 		}
-		verified = found;
+		if (!found) {
+			return false;
+		}
 	}
 	//check last -> first
 	bool found_fl = false;
-	for (int i = 0; i < res[dir->num_teams]->wins_len; i++) {
-		if (res[dir->num_teams]->wins[i] == tree[0]) {
+	for (int i = 0; i < res[dir->num_teams - 1]->wins_len; i++) {
+		if (res[dir->num_teams - 1]->wins[i] == tree[0]) {
 			found_fl = true;
 		}
 	}
-	verified = found_fl;
-	//verify all teams are in it
-	for (int searching_for = 0; searching_for < dir->num_teams; searching_for++) {
-		bool found = false;
-		for (int i = 0; i < dir->num_teams; i++) {
-			if (tree[i] == searching_for) {
-				found = true;
-			}
-		}
-		verified = found;
+	if (!found_fl) {
+		return false;
 	}
-	return verified;
+	return true;
 }
 
 /*

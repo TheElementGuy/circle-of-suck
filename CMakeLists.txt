@@ -1,12 +1,12 @@
-cmake_minimum_required(VERSION 4.2)
-project(circle_of_suck C)
+cmake_minimum_required(VERSION 3.31)
+project(circle_of_suck)
 
 find_package(CURL REQUIRED)
 find_package(cJSON REQUIRED)
 
-set(CMAKE_C_STANDARD 11)
+add_compile_options()
 
-add_compile_options(-O3)
+set(CMAKE_C_STANDARD 11)
 
 add_executable(circle_of_suck
         main.c
@@ -15,7 +15,9 @@ add_executable(circle_of_suck
         jsonparser.c
         jsonparser.h
         cosrunner.c
-        cosrunner.h)
+        cosrunner.h
+        neocosrunner.c
+        neocosrunner.h)
 
 target_link_libraries(circle_of_suck CURL::libcurl cjson)
 

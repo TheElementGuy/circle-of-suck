@@ -7,6 +7,15 @@
 #include "cosrunner.h"
 #include "fetchresults.h"
 #include "jsonparser.h"
+#include "neocosrunner.h"
+
+#ifdef _WIN32
+#include <io.h>
+#include <direct.h>
+#elif defined(__unix__)
+#include <unistd.h>
+#include <sys/stat.h>
+#endif
 
 #define THREADS 10
 
@@ -59,7 +68,23 @@ int main(void) {
 
 	printf("Locating latest data from API...\n");
 
-	run_api(team_dict, results, false);
+	rmdir("res");
+
+#ifdef _WIN32
+	_mkdir("rsc");
+	_mkdir("rsc\\raw");
+	_mkdir("rsc\\team");
+	_mkdir("rsc\\raw\\dir");
+	_mkdir("rsc\\raw\\team");
+#elif defined(__unix__)
+	mkdir("rsc", 0775);
+	mkdir("rsc/raw", 0775);
+	mkdir("rsc/team", 0775);
+	mkdir("rsc/raw/dir", 0775);
+	mkdir("rsc/raw/team", 0775);
+#endif
+
+	run_api(team_dict, results, true);
 
 	printf("Loading complete.\n");
 
@@ -102,6 +127,11 @@ int main(void) {
 
 	for (int i = 0; i < THREADS; i++) {
 		pthread_create((threads + i), NULL, thread_start, NULL);
+#ifdef _WIN32
+		Sleep(1000);
+#elif defined(__unix)
+		sleep(1);
+#endif
 	}
 
 	for (int i = 0; i < THREADS; i++) {
@@ -136,17 +166,20 @@ bool more_to_do() {
 
 void* thread_start(void* arg) {
 	FILE* flg = fopen("log.txt", "a");
-	Sleep(1000);
 	fprintf(flg, "thread started\n");
 	printf("thread started\n");
 	while (more_to_do()) {
+#ifdef _WIN32
 		Sleep(1000);
+#elif defined(__unix)
+		sleep(1);
+#endif
 		int choice = find_newest();
 		int init_path[JSON_MAX_TEAMS];
 		for (int i = 0; i < 3; i++) {
 			init_path[i] = catalogue[choice][i];
 		}
-		add_trees(results[init_path[1]]->wins, results[init_path[1]]->wins_len, 3, init_path, trees, &write_counter, &counter, team_dict, results, &highscore);
+		neo_add_trees(init_path, 3, team_dict, results, trees, &highscore, &counter, &write_counter);
 		catalogue_completion[choice] = true;
 		fprintf(flg, "thread finished cycle");
 		printf("thread finished cycle\n");
@@ -155,58 +188,6 @@ void* thread_start(void* arg) {
 	printf("thread finished\n");
 	return NULL;
 }
-
-/*
-void* thread(void* arg) {
-	add_trees(results[init_path1[1]]->wins, results[init_path1[1]]->wins_len, 1, init_path1, trees, &write_counter, &counter, team_dict, results, &highscore);
-	return NULL;
-}
-
-void* thread2(void* arg) {
-	add_trees(results[init_path2[1]]->wins, results[init_path2[1]]->wins_len, 1, init_path2, trees, &write_counter, &counter, team_dict, results, &highscore);
-	return NULL;
-}
-
-void* thread3(void* arg) {
-	add_trees(results[init_path3[1]]->wins, results[init_path3[1]]->wins_len, 1, init_path3, trees, &write_counter, &counter, team_dict, results, &highscore);
-	return NULL;
-}
-
-void* thread4(void* arg) {
-	add_trees(results[init_path4[1]]->wins, results[init_path4[1]]->wins_len, 1, init_path4, trees, &write_counter, &counter, team_dict, results, &highscore);
-	return NULL;
-}
-
-void* thread5(void* arg) {
-	add_trees(results[init_path5[1]]->wins, results[init_path5[1]]->wins_len, 1, init_path5, trees, &write_counter, &counter, team_dict, results, &highscore);
-	return NULL;
-}
-
-void* thread6(void* arg) {
-	add_trees(results[init_path6[1]]->wins, results[init_path6[1]]->wins_len, 1, init_path6, trees, &write_counter, &counter, team_dict, results, &highscore);
-	return NULL;
-}
-
-void* thread7(void* arg) {
-	add_trees(results[init_path7[1]]->wins, results[init_path7[1]]->wins_len, 1, init_path7, trees, &write_counter, &counter, team_dict, results, &highscore);
-	return NULL;
-}
-
-void* thread8(void* arg) {
-	add_trees(results[init_path8[1]]->wins, results[init_path8[1]]->wins_len, 1, init_path8, trees, &write_counter, &counter, team_dict, results, &highscore);
-	return NULL;
-}
-
-void* thread9(void* arg) {
-	add_trees(results[init_path9[1]]->wins, results[init_path9[1]]->wins_len, 1, init_path9, trees, &write_counter, &counter, team_dict, results, &highscore);
-	return NULL;
-}
-
-void* thread10(void* arg) {
-	add_trees(results[init_path10[1]]->wins, results[init_path10[1]]->wins_len, 1, init_path10, trees, &write_counter, &counter, team_dict, results, &highscore);
-	return NULL;
-}
-*/
 
 int find_newest() {
 	int i = 0;
@@ -230,9 +211,9 @@ int run_api(struct directory* to_pop, struct match_results* to_pop2[JSON_MAX_TEA
 		populate_directory_cup(FA_CUP);
 
 		generate_directory(to_pop);
-	} else {
-		parse_directory(to_pop);
 	}
+
+	parse_directory(to_pop);
 
 	for (int i = 0; i < to_pop->num_teams; i++) {
 		if (call) {
